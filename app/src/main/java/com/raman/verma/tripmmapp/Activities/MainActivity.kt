@@ -24,9 +24,7 @@ import com.raman.verma.tripmmapp.Utils.showDeleteConfirmationDialog
 import com.raman.verma.tripmmapp.ViewModels.MyViewModel
 import com.raman.verma.tripmmapp.databinding.ActivityMainBinding
 import it.xabaras.android.recyclerview.swipedecorator.RecyclerViewSwipeDecorator
-import java.util.*
-import kotlin.collections.ArrayList
-
+import java.util.Objects
 
 class MainActivity : AppCompatActivity() {
     lateinit var binding:ActivityMainBinding
@@ -48,7 +46,6 @@ class MainActivity : AppCompatActivity() {
         clickListener()
         setSwipeAction()
         setUpAdapter()
-
 
     }
 
@@ -133,7 +130,7 @@ class MainActivity : AppCompatActivity() {
                 var amount= 0.0
                 val list = ArrayList<TransactionData>()
                 for(l in it){
-                    if(l.tripName.equals(tripData.tripName)){
+                    if (l.tripName == tripData.tripName) {
                         list.add(l)
                         amount += Integer.parseInt(l.amount)
                     }
@@ -243,7 +240,5 @@ class MainActivity : AppCompatActivity() {
         adapter = TransactionViewAdapter(this)
         viewModel = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory(application)).get(MyViewModel::class.java)
         observeData()
-
-
     }
 }

@@ -1,16 +1,16 @@
 package com.raman.verma.tripmmapp.Activities
 
 import android.content.SharedPreferences
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.raman.verma.tripmmapp.Adapters.MembersAdapter
 import com.raman.verma.tripmmapp.Constants
 import com.raman.verma.tripmmapp.Constants.Companion.COMPLETED
+import com.raman.verma.tripmmapp.DataClasses.MemberData
 import com.raman.verma.tripmmapp.DataClasses.TransactionData
 import com.raman.verma.tripmmapp.DataClasses.TripData
 import com.raman.verma.tripmmapp.R
@@ -18,9 +18,8 @@ import com.raman.verma.tripmmapp.Utils.showDeleteConfirmationDialog
 import com.raman.verma.tripmmapp.ViewModels.MyViewModel
 import com.raman.verma.tripmmapp.databinding.ActivityInformationBinding
 import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.collections.ArrayList
-import kotlin.collections.HashMap
+import java.util.Date
+import java.util.Objects
 import kotlin.math.ceil
 
 class InformationActivity : AppCompatActivity() {
@@ -32,7 +31,7 @@ class InformationActivity : AppCompatActivity() {
     lateinit var list:ArrayList<TransactionData>
     lateinit var map :HashMap<String, Double>
     var avg:Double=0.0
-    private lateinit var mapList:ArrayList<MembersData>
+    private lateinit var mapList: ArrayList<MemberData>
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,7 +75,10 @@ class InformationActivity : AppCompatActivity() {
         tripData = TripData()
         mapList = ArrayList()
         sharedPref = getSharedPreferences(Constants.MYSHAREDPREF, MODE_PRIVATE)
-        viewModel = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory(application)).get(MyViewModel::class.java)
+        viewModel = ViewModelProvider(
+            this,
+            ViewModelProvider.AndroidViewModelFactory(application)
+        ).get(MyViewModel::class.java)
 
 
     }
@@ -99,7 +101,7 @@ class InformationActivity : AppCompatActivity() {
                 avg = ceil(amount/tripData.members)
 
                 for(m in map){
-                    mapList.add(MembersData(m.key, m.value))
+                    mapList.add(MemberData(m.key, m.value))
                 }
                 setAdapter()
             }
@@ -175,8 +177,5 @@ class InformationActivity : AppCompatActivity() {
         supportActionBar!!.setDisplayShowTitleEnabled(false)
     }
 
-
-}
-class MembersData(val name:String, val amount:Double){
 
 }

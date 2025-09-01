@@ -10,7 +10,6 @@ import com.raman.verma.tripmmapp.DataClasses.TripData
 @Database(entities = [TripData::class, TransactionData::class], version = 1, exportSchema = false)
 abstract class AppDatabase:RoomDatabase() {
 
-
     abstract fun getTransactionDao() : TransactionDao
 
     abstract fun getTripDao() : TripDao
@@ -25,7 +24,6 @@ abstract class AppDatabase:RoomDatabase() {
                 INSTANCE = instance
                 instance
             }
-
         }
     }
 }

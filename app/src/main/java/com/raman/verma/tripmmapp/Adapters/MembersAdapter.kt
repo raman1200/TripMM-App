@@ -5,11 +5,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import com.raman.verma.tripmmapp.Activities.MembersData
+import com.raman.verma.tripmmapp.DataClasses.MemberData
 import com.raman.verma.tripmmapp.R
 import com.raman.verma.tripmmapp.databinding.InformationItemViewBinding
 
-class MembersAdapter(val context: Context, val list: ArrayList<MembersData>, val avg: Double) : RecyclerView.Adapter<MembersAdapter.MembersViewHolder>(){
+class MembersAdapter(val context: Context, val list: ArrayList<MemberData>, val avg: Double) :
+    RecyclerView.Adapter<MembersAdapter.MembersViewHolder>() {
 
 
 
