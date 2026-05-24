@@ -3,12 +3,11 @@ package com.raman.verma.tripmmapp.data.di
 import android.content.Context
 import androidx.room.Room
 import com.raman.verma.tripmmapp.data.db.AppDatabase
-import com.raman.verma.tripmmapp.data.db.dao.TransactionDao
-import com.raman.verma.tripmmapp.data.db.dao.TripDao
 import com.raman.verma.tripmmapp.data.repository.TransactionRepository
 import com.raman.verma.tripmmapp.data.repository.TripRepository
 import com.raman.verma.tripmmapp.data.repository.impl.TransactionRepositoryImpl
 import com.raman.verma.tripmmapp.data.repository.impl.TripRepositoryImpl
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,17 +37,24 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideTripRepository(tripDao: TripDao): TripRepository {
-        return TripRepositoryImpl(tripDao)
-    }
-
-    @Provides
-    @Singleton
     fun provideTransactionDao(database: AppDatabase) = database.getTransactionDao()
 
-    @Provides
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
     @Singleton
-    fun provideTransactionRepository(transactionDao: TransactionDao): TransactionRepository {
-        return TransactionRepositoryImpl(transactionDao)
-    }
+    abstract fun bindTransactionRepository(
+        impl: TransactionRepositoryImpl
+    ): TransactionRepository
+
+
+    @Binds
+    @Singleton
+    abstract fun bindTripRepository(
+        impl: TripRepositoryImpl
+    ): TripRepository
 }

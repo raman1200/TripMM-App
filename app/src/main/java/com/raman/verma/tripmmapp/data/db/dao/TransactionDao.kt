@@ -21,13 +21,13 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSplits(splits: List<TransactionSplit>)
 
+    /**
+     * Insert transaction with splits
+     */
     @Transaction
-    suspend fun insertTransactionWithSplits(
-        transactionWithSplits: TransactionWithSplits
-    ) {
+    suspend fun insertTransactionWithSplits(transactionWithSplits: TransactionWithSplits) {
         val transactionId = insert(transactionWithSplits.transaction)
-        val updatedSplits =
-            transactionWithSplits.splits.map { it.copy(transactionId = transactionId) }
+        val updatedSplits = transactionWithSplits.splits.map { it.copy(transactionId = transactionId) }
         insertSplits(updatedSplits)
     }
 
@@ -35,7 +35,7 @@ interface TransactionDao {
     suspend fun getTransactionsByTrip(tripId: Long): List<TransactionData>
 
     @Query("SELECT * FROM transactions WHERE tripId = :tripId ORDER BY createdAt DESC")
-    fun getPagedTransactions(tripId: Long): PagingSource<Int, TransactionData>
+    fun getPagedTransactions(tripId: Long): PagingSource<Int, TransactionWithSplits>
 
 
     @Query(
@@ -76,7 +76,75 @@ interface TransactionDao {
     )
     fun getMemberBalances(tripId: Long): Flow<List<MemberBalance>>
 
+    /**
+     * Delete all transactions for a trip
+     */
     @Query("DELETE FROM transactions WHERE tripId = :tripId")
     suspend fun deleteTransactionsByTrip(tripId: Long)
+
+
+    /**
+     * Get total spent amount for a trip
+     */
+    @Query("SELECT COALESCE(SUM(totalAmount), 0.0) FROM transactions WHERE tripId = :tripId")
+    fun getTotalSpentByTrip(tripId: Long): Flow<Double>
+
+    /**
+     * Get transaction count for a trip
+     */
+    @Query("SELECT COUNT(*) FROM transactions WHERE tripId = :tripId")
+    fun getTransactionCountByTrip(tripId: Long): Flow<Int>
+
+    /**
+     * Get the most recent transaction for a trip
+     */
+    @Query("SELECT * FROM transactions WHERE tripId = :tripId ORDER BY createdAt DESC LIMIT 1")
+    fun getLastTransactionByTrip(tripId: Long): Flow<TransactionData?>
+
+    /**
+     * Get recent transactions with limit
+     */
+    @Transaction
+    @Query("""
+        SELECT * FROM transactions 
+        WHERE tripId = :tripId 
+        ORDER BY createdAt DESC 
+        LIMIT :limit
+    """)
+    fun getRecentTransactions(tripId: Long, limit: Int): Flow<List<TransactionWithSplits>>
+
+//    /**
+//     * Get member balances for a trip
+//     * Returns who owes whom and how much
+//     */
+//    @Query("""
+//        SELECT
+//            m.id as memberId,
+//            m.name as memberName,
+//            m.email as memberEmail,
+//            COALESCE(SUM(CASE WHEN t.payerId = m.id THEN t.totalAmount ELSE 0 END), 0) as totalPaid,
+//            COALESCE(SUM(ts.shareAmount), 0) as totalShare,
+//            COALESCE(SUM(CASE WHEN t.payerId = m.id THEN t.totalAmount ELSE 0 END), 0) - COALESCE(SUM(ts.shareAmount), 0) as netBalance,
+//            COUNT(DISTINCT ts.transactionId) as transactionCount,
+//            COUNT(DISTINCT CASE WHEN t.payerId = m.id THEN t.id END) as timesPaid
+//        FROM MemberData m
+//        LEFT JOIN TransactionSplit ts ON m.id = ts.memberId
+//        LEFT JOIN TransactionData t ON ts.transactionId = t.id
+//        WHERE m.tripId = :tripId AND m.isActive = 1
+//        GROUP BY m.id
+//        ORDER BY ABS(netBalance) DESC
+//    """)
+//    fun getMemberBalancesForTrip(tripId: Long): Flow<List<MemberBalance>>
+
+    /**
+     * Get paged transactions for a trip
+     */
+    @Transaction
+    @Query("""
+        SELECT * FROM transactions 
+        WHERE tripId = :tripId 
+        ORDER BY createdAt DESC
+    """)
+    fun getPagedTransactionsByTrip(tripId: Long): PagingSource<Int, TransactionWithSplits>
 
 }

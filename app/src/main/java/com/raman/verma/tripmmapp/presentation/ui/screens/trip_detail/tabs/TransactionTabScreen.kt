@@ -2,6 +2,7 @@
 
 package com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs
 
+import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,44 +17,83 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.raman.verma.tripmmapp.data.models.MemberData
 import com.raman.verma.tripmmapp.data.models.SplitType
-import com.raman.verma.tripmmapp.data.models.TransactionData
+import com.raman.verma.tripmmapp.data.models.TransactionWithSplits
 import com.raman.verma.tripmmapp.data.repository.impl.TransactionItem
 import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.TransactionViewModel
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.bottom_sheet.TransactionDetailBottomSheet
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.common.TransactionListItem
 import com.raman.verma.tripmmapp.presentation.ui.theme.TripExpenseColors
 
+@Preview(showBackground = true, showSystemUi = true,)
+@Preview(
+    backgroundColor = 0xFF282828, uiMode = Configuration.UI_MODE_NIGHT_YES,
+    showSystemUi = true, showBackground = true
+)
 @Composable
-fun TransactionTab(
-    modifier: Modifier,
+private fun TransactionTabScreenPreview() {
+//    val fakePagingItems = remember {
+//        flowOf(
+//            DummyData.provideTransactionPagingData(101L)
+//        )
+//    }.collectAsLazyPagingItems()
+//
+//    TripMMAppTheme() {
+//        TransactionTabContent(
+//            pagingItems = fakePagingItems,
+//            members = DummyData.provideFakeMembers(),
+//        )
+//    }
+}
+
+
+@Composable
+fun TransactionTabScreen(
+    modifier: Modifier = Modifier,
     tripId: Long,
     transactionViewModel: TransactionViewModel,
     members: List<MemberData>
 ) {
     Log.i("TransactionTab", "TransactionTab composing with tripId: $tripId")
+    val pagingItems = transactionViewModel.getAllTransaction.collectAsLazyPagingItems()
 
-    val pagingItems = remember(tripId) {
-        transactionViewModel.getTransactions(tripId)
-    }.collectAsLazyPagingItems()
 
     // Add logging to track load states
     LaunchedEffect(pagingItems.loadState) {
@@ -64,24 +104,37 @@ fun TransactionTab(
         Log.i("TransactionTab", "Prepend: ${pagingItems.loadState.prepend}")
     }
 
+    TransactionTabContent(
+        modifier = modifier,
+        pagingItems = pagingItems,
+        members = members,
+        onClickDeleteAllTransaction = {
+            transactionViewModel.clearTripTransactions(tripId)
+        }
+    )
+
+}
+
+@Composable
+private fun TransactionTabContent(
+    modifier: Modifier = Modifier,
+    pagingItems: LazyPagingItems<TransactionItem>,
+    members: List<MemberData>,
+    onClickDeleteAllTransaction: () -> Unit = {}
+) {
+    var selectedTransaction by remember { mutableStateOf<TransactionWithSplits?>(null) }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
         if (pagingItems.itemCount > 0) {
             item {
-                TextButton(
-                    onClick = { transactionViewModel.clearTripTransactions(tripId) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Clear all transactions",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                TransactionTopBar(modifier = Modifier.fillMaxWidth(), onClearAll = onClickDeleteAllTransaction)
             }
         }
 
@@ -104,7 +157,7 @@ fun TransactionTab(
             key = { index ->
                 when (val item = pagingItems[index]) {
                     is TransactionItem.DateHeader -> "header_${item.date}_$index"
-                    is TransactionItem.Transaction -> "group_${item.transaction}_$index"
+                    is TransactionItem.Transaction -> "group_${item.transactionWithSplits}_$index"
                     null -> "loading_$index"
                 }
             }
@@ -115,9 +168,10 @@ fun TransactionTab(
                 }
 
                 is TransactionItem.Transaction -> {
-                    val payerName =
-                        members.find { it.id == item.transaction.payerId }?.name ?: "Unknown"
-                    TransactionDetailItem(item.transaction, payerName)
+                    val payerName = members.find { it.id == item.transactionWithSplits.transaction.payerId }?.name ?: "Unknown"
+                    TransactionListItem(item.transactionWithSplits, payerName, onClick = {
+                        selectedTransaction = it
+                    })
                 }
 
                 null -> {
@@ -207,10 +261,141 @@ fun TransactionTab(
             Spacer(Modifier.height(50.dp))
         }
     }
+
+    if (selectedTransaction != null) {
+        TransactionDetailBottomSheet(
+            transactionWithSplits = selectedTransaction!!,
+            members = members,
+            onDismiss = { selectedTransaction = null },
+            onEdit = {},
+            onDelete = {}
+        )
+    }
+
 }
 
 @Composable
-fun DateHeaderItem(date: String) {
+fun TransactionTopBar(
+    modifier: Modifier = Modifier,
+    onClearAll: () -> Unit = {}
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    var showConfirmDialog by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Payment History",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            IconButton(onClick = { /* Search */ }) {
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(onClick = { /* Filter */ }) {
+                Icon(
+                    Icons.Outlined.FilterAlt,
+                    contentDescription = "Filter",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(onClick = { showMenu = true }) {
+                Icon(
+                    Icons.Outlined.MoreVert,
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            DropdownMenu(
+                shape = MaterialTheme.shapes.large,
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            "Clear all transactions",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        showConfirmDialog = true
+                    }
+                )
+            }
+        }
+    }
+    // ── Confirmation Dialog ──
+    if (showConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDialog = false },
+            title = {
+                Text(
+                    text = "Clear All Transactions",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = "This will permanently delete every transaction. This action cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDialog = false
+                        onClearAll()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onError,
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(
+                        text = "Delete All",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDialog = false }) {
+                    Text(text = "Cancel")
+                }
+            },
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun DateHeaderItem(date: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -231,10 +416,11 @@ fun DateHeaderItem(date: String) {
 
 @Composable
 private fun TransactionDetailItem(
-    transaction: TransactionData,
+    transactionWithSplits: TransactionWithSplits,
     payerName: String
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val transaction = transactionWithSplits.transaction
     val splitDescription = when (transaction.splitType) {
         SplitType.EQUAL_SELECTED -> "Equally (selected)"
         SplitType.EQUAL -> "Split equally"

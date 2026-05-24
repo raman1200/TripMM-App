@@ -74,13 +74,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.raman.verma.tripmmapp.data.models.MemberData
 import com.raman.verma.tripmmapp.data.models.TripData
 import com.raman.verma.tripmmapp.data.models.TripWithMembers
-import com.raman.verma.tripmmapp.presentation.ui.theme.TripMMAppTheme
 import com.raman.verma.tripmmapp.presentation.ui.theme.TripExpenseColors
+import com.raman.verma.tripmmapp.presentation.ui.theme.TripMMAppTheme
 import com.raman.verma.tripmmapp.presentation.ui.theme.diagonalGradient
 import com.raman.verma.tripmmapp.utils.formatDate
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Preview(showBackground = true)
 @Composable
@@ -97,14 +94,13 @@ fun HomeScreen(
     onTripClick: (TripWithMembers) -> Unit = {},
     onCreateTripClick: () -> Unit = {}
 ) {
-    val tripsState by tripViewModel.tripWithMembersState.collectAsState()
-    val isLoading by tripViewModel.isLoading.collectAsState()
+    val tripsUiState by tripViewModel.tripsUiState.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var filterStatus by remember { mutableStateOf("all") }
     var showFilterMenu by remember { mutableStateOf(false) }
 
-    val filteredTrips = remember(tripsState, searchQuery, filterStatus) {
-        tripsState.filter { tripData ->
+    val filteredTrips = remember(tripsUiState.trips, searchQuery, filterStatus) {
+        tripsUiState.trips.filter { tripData ->
             val matchesSearch = tripData.trip.name.contains(searchQuery, ignoreCase = true)
             val matchesFilter = filterStatus == "all" || tripData.trip.status == filterStatus
             matchesSearch && matchesFilter
@@ -127,7 +123,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = "${tripsState.size} ${if (tripsState.size == 1) "Room" else "Rooms"}",
+                                text = "${tripsUiState.trips.size} ${if (tripsUiState.trips.size == 1) "Room" else "Rooms"}",
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -178,7 +174,7 @@ fun HomeScreen(
                 onShowFilterMenuChange = { showFilterMenu = it }
             )
 
-            if (isLoading) {
+            if (tripsUiState.isLoading) {
                 LoadingState()
             } else if (filteredTrips.isEmpty()) {
                 EmptyStatePolished(

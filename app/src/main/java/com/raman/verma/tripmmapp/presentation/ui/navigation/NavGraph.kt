@@ -7,9 +7,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.raman.verma.tripmmapp.data.models.TripWithMembers
-import com.raman.verma.tripmmapp.presentation.ui.screens.home.add_trip.AddTripScreen
-import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.TripDetailScreen
 import com.raman.verma.tripmmapp.presentation.ui.screens.home.HomeScreen
+import com.raman.verma.tripmmapp.presentation.ui.screens.home.add_trip.AddTripScreen
+import com.raman.verma.tripmmapp.presentation.ui.screens.settlement.SettlementScreen
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.TripDetailScreen
 import kotlin.reflect.typeOf
 
 @Composable
@@ -37,11 +38,20 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
             val tripWithMembers = it.toRoute<Dest.TripDetailScreen>().tripWithMembers
             TripDetailScreen(
                 tripWithMembers = tripWithMembers,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onNavigateToSettlements = { navController.navigate(Dest.SettlementScreen(tripWithMembers.trip.id)) }
             )
         }
         composable<Dest.AddTripScreen> {
             AddTripScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
+        composable<Dest.SettlementScreen> {
+            val tripId = it.toRoute<Dest.SettlementScreen>().tripId
+            SettlementScreen(
+                tripId = tripId,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
 
     }

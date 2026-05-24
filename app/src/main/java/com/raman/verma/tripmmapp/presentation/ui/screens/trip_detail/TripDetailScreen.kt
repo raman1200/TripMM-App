@@ -1,26 +1,70 @@
 package com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail
 
 import android.util.Log
-import androidx.compose.animation.*
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -31,10 +75,9 @@ import com.raman.verma.tripmmapp.data.models.MemberData
 import com.raman.verma.tripmmapp.data.models.TripData
 import com.raman.verma.tripmmapp.data.models.TripWithMembers
 import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.bottom_sheet.AddTransactionBottomSheet
-import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.AnalyticsTab
-import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.MembersTab
-import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.OverviewTab
-import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.TransactionTab
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.MembersTabScreen
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.OverviewTabScreen
+import com.raman.verma.tripmmapp.presentation.ui.screens.trip_detail.tabs.TransactionTabScreen
 import com.raman.verma.tripmmapp.presentation.ui.theme.TripExpenseColors
 import com.raman.verma.tripmmapp.presentation.ui.theme.TripMMAppTheme
 import com.raman.verma.tripmmapp.presentation.ui.theme.diagonalGradient
@@ -81,30 +124,35 @@ fun TripDetailScreen(
     transactionViewModel: TransactionViewModel = hiltViewModel<TransactionViewModel>(),
     tripWithMembers: TripWithMembers,
     onBackClick: () -> Unit = {},
-    onShareClick: () -> Unit = {}
+    onShareClick: () -> Unit = {},
+    onNavigateToSettlements: () -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val trip = tripWithMembers.trip
     val members = tripWithMembers.members
 
-    var showBottomSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(trip.id) {
+        transactionViewModel.setTripId(trip.id)
+    }
+
+    var showAddTransactionBottomSheet by remember { mutableStateOf(false) }
     val tabs = listOf(
         TabItem("Overview", Icons.Default.PieChart),
         TabItem("Transactions", Icons.Default.Receipt),
         TabItem("Members", Icons.Default.People),
-        TabItem("Analytics", Icons.AutoMirrored.Filled.TrendingUp)
+//        TabItem("Analytics", Icons.AutoMirrored.Filled.TrendingUp)
     )
     val pagerState = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
     val selectedTab = pagerState.currentPage
-
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = colorScheme.surface,
         floatingActionButton = {
             if (selectedTab == 1)
                 FloatingActionButton(
-                    onClick = { showBottomSheet = true },
+                    onClick = { showAddTransactionBottomSheet = true },
                     containerColor = colorScheme.primary,//TripExpenseColors.Purple600,
                     contentColor = colorScheme.onPrimary,//Color.White,
                     elevation = FloatingActionButtonDefaults.elevation(8.dp)
@@ -212,10 +260,8 @@ fun TripDetailScreen(
                                 ) {
                                     TripInfoChip(
                                         icon = Icons.Default.CalendarToday,
-                                        text = "${formatDate(trip.createdAt)} -  ${
-                                            if (trip.endAt == 0L) "∞" else formatDate(
-                                                trip.endAt
-                                            )
+                                        text = "${formatDate(trip.createdAt)} - ${
+                                            if (trip.endAt == 0L) "∞" else formatDate(trip.endAt)
                                         }"
                                     )
                                     TripInfoChip(
@@ -287,20 +333,37 @@ fun TripDetailScreen(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(vertical = 16.dp),
                 verticalAlignment = Alignment.Top
             ) { page ->
 
                 when (page) {
                     0 -> {
-                        OverviewTab(members)
+                        OverviewTabScreen(
+                            members = members,
+                            viewModel = transactionViewModel,
+                            onNavigateToTransactions = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(1)
+                                }
+                            },
+                            onAddTransactionClick = {
+                                showAddTransactionBottomSheet = true
+                            },
+                            onNavigateToSettlements = {
+                                Toast.makeText(context, "This feature is under development...", Toast.LENGTH_SHORT).show()
+                            },
+                            onNavigateToMembers = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(2)
+                                }
+                            }
+                        )
                     }
 
                     1 -> {
-                        TransactionTab(
-                            modifier = Modifier.fillMaxSize(),
+                        TransactionTabScreen(
                             tripId = trip.id,
                             members = members,
                             transactionViewModel = transactionViewModel
@@ -308,24 +371,24 @@ fun TripDetailScreen(
                     }
 
                     2 -> {
-                        MembersTab(
+                        MembersTabScreen(
                             tripId = trip.id,
                             members = members,
                             transactionViewModel = transactionViewModel
                         )
                     }
-
-                    3 -> {
-                        AnalyticsTab(trip)
-                    }
+//
+//                    3 -> {
+//                        AnalyticsTab(trip)
+//                    }
                 }
             }
         }
 
-        if (showBottomSheet) {
+        if (showAddTransactionBottomSheet) {
             AddTransactionBottomSheet(
                 members = members,
-                onDismiss = { showBottomSheet = false },
+                onDismiss = { showAddTransactionBottomSheet = false },
                 onAddTransaction = { desc, amount, payerId, splitType, customSplits ->
                     Log.i("CustomSplits", customSplits.toString())
                     transactionViewModel.addTransaction(
@@ -486,4 +549,8 @@ fun CategoryProgressBar(category: CategorySpending) {
             trackColor = TripExpenseColors.Gray100,
         )
     }
+}
+
+fun getMemberNameById(id: Long) {
+
 }

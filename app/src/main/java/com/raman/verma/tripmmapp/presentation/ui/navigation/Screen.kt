@@ -14,4 +14,7 @@ sealed interface Dest {
     @Serializable
     data object AddTripScreen : Dest
 
+    @Serializable
+    data class SettlementScreen(val tripId: Long) : Dest
+
 }

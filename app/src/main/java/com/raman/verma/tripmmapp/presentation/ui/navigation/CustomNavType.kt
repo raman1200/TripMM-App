@@ -6,9 +6,7 @@ import androidx.savedstate.SavedState
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
-class CustomNavType<T : Parcelable>(private val serializer: KSerializer<T>) :
-    NavType<T?>(isNullableAllowed = true) {
-
+class CustomNavType<T : Parcelable>(private val serializer: KSerializer<T>) : NavType<T?>(isNullableAllowed = true) {
     companion object {
         private const val NULL = "null"
     }

@@ -6,31 +6,27 @@ import androidx.paging.PagingData
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.raman.verma.tripmmapp.data.db.dao.TransactionDao
+import com.raman.verma.tripmmapp.data.db.dao.TripDao
 import com.raman.verma.tripmmapp.data.models.MemberBalance
-import com.raman.verma.tripmmapp.data.models.TransactionData
 import com.raman.verma.tripmmapp.data.models.TransactionWithSplits
+import com.raman.verma.tripmmapp.data.models.TripStats
 import com.raman.verma.tripmmapp.data.repository.TransactionRepository
+import com.raman.verma.tripmmapp.utils.getDateGroup
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 
 
 // Data class to hold grouped transactions
 sealed class TransactionItem {
     data class DateHeader(val date: String) : TransactionItem()
-    data class Transaction(val transaction: TransactionData) : TransactionItem()
+    data class Transaction(val transactionWithSplits: TransactionWithSplits) : TransactionItem()
 }
 
-class TransactionRepositoryImpl @Inject constructor(private val transactionDao: TransactionDao) :
-    TransactionRepository {
+class TransactionRepositoryImpl @Inject constructor(private val transactionDao: TransactionDao, private val tripDao: TripDao) : TransactionRepository {
 
-    override suspend fun addTransaction(
-        transactionWithSplits: TransactionWithSplits
-    ) {
+    override suspend fun addTransaction(transactionWithSplits: TransactionWithSplits) {
         transactionDao.insertTransactionWithSplits(transactionWithSplits)
     }
 
@@ -50,10 +46,10 @@ class TransactionRepositoryImpl @Inject constructor(private val transactionDao: 
                     .insertSeparators { before, after ->
                         if (after == null) return@insertSeparators null
 
-                        val afterTransaction = after.transaction
+                        val afterTransaction = after.transactionWithSplits.transaction
 
                         // Check if this is the first item or date changed
-                        val beforeTransaction = before?.transaction
+                        val beforeTransaction = before?.transactionWithSplits?.transaction
                         val beforeDateGroup = getDateGroup(beforeTransaction?.createdAt)
                         val afterDateGroup = getDateGroup(afterTransaction.createdAt)
 
@@ -75,32 +71,37 @@ class TransactionRepositoryImpl @Inject constructor(private val transactionDao: 
         transactionDao.deleteTransactionsByTrip(tripId)
     }
 
-    private fun getDateGroup(dateMillis: Long?): String {
-        if (dateMillis == null) return ""
+    override fun getTripStats(tripId: Long): Flow<TripStats> =
+    combine(
+        transactionDao.getTotalSpentByTrip(tripId),
+        transactionDao.getTransactionCountByTrip(tripId),
+        tripDao.getActiveMemberCountByTrip(tripId),
+        transactionDao.getLastTransactionByTrip(tripId),
+        getMemberBalances(tripId)
+    ) { totalSpent, transactionCount, memberCount, lastTransaction, balances ->
 
-        val calendar = Calendar.getInstance()
-        val today = calendar.apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-        }.timeInMillis
+        val perPersonAverage = if (memberCount > 0) totalSpent / memberCount else 0.0
+        val totalUnsettled = balances.sumOf { kotlin.math.abs(it.netBalance) } / 2 // Divide by 2 to avoid double counting
+        val unsettledCount = balances.count { it.netBalance != 0.0 }
 
-        val yesterday = today - (24 * 60 * 60 * 1000)
-        val transactionCal = Calendar.getInstance().apply { timeInMillis = dateMillis }
-        val transactionDay = transactionCal.apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-        }.timeInMillis
+        // Get budget from trip (you'll need to add this to your Trip entity)
+        val budget = 0.0 // This should come from your Trip entity
 
-        return when (transactionDay) {
-            today -> "Today"
-            yesterday -> "Yesterday"
-            else -> {
-                val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-                sdf.format(Date(dateMillis))
-            }
-        }
+        TripStats(
+            totalSpent = totalSpent,
+            budgetLimit = budget,
+            perPersonAverage = perPersonAverage,
+            transactionCount = transactionCount,
+            activeMemberCount = memberCount,
+            totalUnsettled = totalUnsettled,
+            unsettledCount = unsettledCount,
+            lastTransactionDate = lastTransaction?.createdAt ?: 0L,
+            mostRecentDescription = lastTransaction?.description ?: "No transactions"
+        )
+}
+
+    override fun getRecentTransactions(tripId: Long, limit: Int): Flow<List<TransactionWithSplits>> {
+        return transactionDao.getRecentTransactions(tripId, limit)
     }
 
 }

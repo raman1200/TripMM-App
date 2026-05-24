@@ -48,6 +48,12 @@ interface TripDao {
 
 
     // members operation
+    /**
+     * Get active member count for a trip
+     */
+    @Query("SELECT COUNT(*) FROM members WHERE tripId = :tripId AND isActive = 1")
+    fun getActiveMemberCountByTrip(tripId: Long): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMember(data: MemberData)
 
@@ -60,9 +66,15 @@ interface TripDao {
     @Delete
     suspend fun deleteMember(data: MemberData)
 
+    /**
+     * Get all members for a trip
+     */
     @Query("SELECT * FROM members WHERE tripId = :tripId ORDER BY name ASC")
     fun getMembersByTrip(tripId: Long): Flow<List<MemberData>>
 
+    /**
+     * Get member by ID
+     */
     @Query("SELECT * FROM members WHERE id = :memberId")
     suspend fun getMemberById(memberId: Long): MemberData?
 }
