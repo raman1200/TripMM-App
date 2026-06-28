@@ -1,0 +1,13 @@
+package com.raman.verma.tripmmapp.features.trips.data.model
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "trips")
+data class TripEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+    val endAt: Long = 0,
+    val status: String,
+)

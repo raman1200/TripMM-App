@@ -1,7 +1,7 @@
 package com.raman.verma.tripmmapp
 
 import android.app.Application
-import com.raman.verma.tripmmapp.utils.SharedPref
+import com.raman.verma.tripmmapp.core.utils.SharedPref
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
